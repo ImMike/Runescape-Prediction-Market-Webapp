@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- Featured Banner -->
+<section class="featured-section">
+    <div class="featured-grid">
+        <div class="featured-card" style="background: linear-gradient(135deg, #1a472a 0%, #0d2818 100%);">
+            <div class="featured-card-content">
+                <div class="featured-card-title">🎯 Item Price Predictions</div>
+                <span class="featured-card-action">Bet Now</span>
+            </div>
+        </div>
+        <div class="featured-card" style="background: linear-gradient(135deg, #4a1942 0%, #2a0f28 100%);">
+            <div class="featured-card-content">
+                <div class="featured-card-title">📢 Game Update Bets</div>
+                <span class="featured-card-action">View</span>
+            </div>
+        </div>
+        <div class="featured-card" style="background: linear-gradient(135deg, #3d2914 0%, #1f1408 100%);">
+            <div class="featured-card-content">
+                <div class="featured-card-title">⚔️ PvP & Clan Wars</div>
+                <span class="featured-card-action">Bet Now</span>
+            </div>
+        </div>
+        <div class="featured-card" style="background: linear-gradient(135deg, #14333d 0%, #0a1a20 100%);">
+            <div class="featured-card-content">
+                <div class="featured-card-title">🐉 Boss & PvM</div>
+                <span class="featured-card-action">View</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Category Tabs -->
+<div class="category-tabs">
+    <button class="category-tab trending" data-category="">📈 Trending</button>
+    <button class="category-tab" data-category="items">💰 Items</button>
+    <button class="category-tab" data-category="updates">📢 Updates</button>
+    <button class="category-tab" data-category="pvp">⚔️ PvP</button>
+    <button class="category-tab" data-category="pvm">🐉 PvM</button>
+    <button class="category-tab" data-category="economy">📊 Economy</button>
+    <button class="category-tab" data-category="community">👥 Community</button>
+</div>
+
+<!-- Predictions Grid -->
+<div class="predictions-grid" id="predictionsGrid">
+    <!-- Loading state -->
+    <div class="prediction-card skeleton" style="height: 280px;"></div>
+    <div class="prediction-card skeleton" style="height: 280px;"></div>
+    <div class="prediction-card skeleton" style="height: 280px;"></div>
+    <div class="prediction-card skeleton" style="height: 280px;"></div>
+</div>
+
+<!-- Load More -->
+<div style="text-align: center; padding: 40px;">
+    <button class="btn btn-secondary" id="loadMoreBtn" style="display: none;">Load More</button>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // State
+    let currentPage = 1;
+    let currentCategory = '';
+    let totalPages = 1;
+    
+    // Elements
+    const predictionsGrid = document.getElementById('predictionsGrid');
+    const loadMoreBtn = document.getElementById('loadMoreBtn');
+    const categoryTabs = document.querySelectorAll('.category-tab');
+    
+    // Load predictions
+    async function loadPredictions(append = false) {
+        try {
+            const params = new URLSearchParams({
+                page: currentPage,
+                limit: 12
+            });
+            
+            if (currentCategory) {
+                params.append('category', currentCategory);
+            }
+            
+            const response = await fetch(`/api/predictions?${params}`);
+            const data = await response.json();
+            
+            if (!append) {
+                predictionsGrid.innerHTML = '';
+            }
+            
+            if (data.predictions.length === 0 && !append) {
+                predictionsGrid.innerHTML = `
+                    <div class="empty-state" style="grid-column: 1 / -1;">
+                        <div class="empty-state-icon">🔮</div>
+                        <div class="empty-state-title">No predictions yet</div>
+                        <p>Be the first to create a prediction in this category!</p>
+                        <a href="/create" class="btn btn-primary" style="margin-top: 16px;">Create Prediction</a>
+                    </div>
+                `;
+                loadMoreBtn.style.display = 'none';
+                return;
+            }
+            
+            data.predictions.forEach(prediction => {
+                const card = createPredictionCard(prediction);
+                predictionsGrid.appendChild(card);
+            });
+            
+            totalPages = data.pages;
+            loadMoreBtn.style.display = currentPage < totalPages ? 'inline-flex' : 'none';
+            
+        } catch (error) {
+            console.error('Error loading predictions:', error);
+            showToast('Failed to load predictions', 'error');
+        }
+    }
+    
+    // Format GP price for shares
+    function formatGPPrice(price) {
+        const gpValue = price * 1000000; // 1 share = 1M GP payout
+        if (gpValue >= 1000000) {
+            return (gpValue / 1000000).toFixed(1) + 'M';
+        } else if (gpValue >= 1000) {
+            return Math.round(gpValue / 1000) + 'K';
+        }
+        return Math.round(gpValue) + '';
+    }
+    
+    // Create prediction card
+    function createPredictionCard(prediction) {
+        const card = document.createElement('div');
+        card.className = 'prediction-card';
+        card.onclick = () => window.location.href = `/market/${prediction.slug}`;
+        
+        const yesPercent = Math.round(prediction.yes_price * 100);
+        const noPercent = 100 - yesPercent;
+        const yesGP = formatGPPrice(prediction.yes_price);
+        const noGP = formatGPPrice(1 - prediction.yes_price);
+        const volumeFormatted = formatGP(prediction.total_volume);
+        const endsIn = formatTimeRemaining(prediction.end_date);
+        
+        const categoryEmojis = {
+            'items': '💰',
+            'updates': '📢',
+            'pvp': '⚔️',
+            'pvm': '🐉',
+            'economy': '📊',
+            'community': '👥',
+            'other': '🔮'
+        };
+        
+        const emoji = categoryEmojis[prediction.category] || '🔮';
+        
+        card.innerHTML = `
+            <div class="prediction-card-header">
+                <div class="prediction-icon">${emoji}</div>
+                <div class="prediction-info">
+                    <div class="prediction-title">${escapeHtml(prediction.title)}</div>
+                    <div class="prediction-meta">
+                        <span class="prediction-category">${prediction.category}</span>
+                        ${prediction.status === 'active' ? '<span class="live-badge">LIVE</span>' : ''}
+                    </div>
+                </div>
+            </div>
+            <div class="prediction-outcomes">
+                <div class="outcome-row">
+                    <span class="outcome-label">Yes</span>
+                    <div class="outcome-price">
+                        <span class="outcome-percent yes">${yesPercent}%</span>
+                        <div class="outcome-buttons">
+                            <button class="outcome-btn yes" onclick="event.stopPropagation(); quickBet(${prediction.id}, 'yes')">${yesGP} GP</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="outcome-row">
+                    <span class="outcome-label">No</span>
+                    <div class="outcome-price">
+                        <span class="outcome-percent no">${noPercent}%</span>
+                        <div class="outcome-buttons">
+                            <button class="outcome-btn no" onclick="event.stopPropagation(); quickBet(${prediction.id}, 'no')">${noGP} GP</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="prediction-footer">
+                <span class="prediction-volume">${volumeFormatted} GP Vol.</span>
+                <span class="prediction-ends">${endsIn}</span>
+            </div>
+        `;
+        
+        return card;
+    }
+    
+    // Quick bet action
+    async function quickBet(predictionId, side) {
+        const user = getUser();
+        if (!user) {
+            showToast('Please log in to place bets', 'error');
+            window.location.href = '/login';
+            return;
+        }
+        
+        // Redirect to market page for now
+        window.location.href = `/market/${predictionId}`;
+    }
+    
+    // Format GP (in millions)
+    function formatGP(millions) {
+        if (millions >= 1000) {
+            return (millions / 1000).toFixed(1) + 'B';
+        }
+        return millions + 'M';
+    }
+    
+    // Format time remaining
+    function formatTimeRemaining(endDate) {
+        const end = new Date(endDate);
+        const now = new Date();
+        const diff = end - now;
+        
+        if (diff <= 0) return 'Ended';
+        
+        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+        const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+        
+        if (days > 0) return `${days}d ${hours}h`;
+        
+        const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+        if (hours > 0) return `${hours}h ${minutes}m`;
+        
+        return `${minutes}m`;
+    }
+    
+    // Category tab click handlers
+    categoryTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            categoryTabs.forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            currentCategory = tab.dataset.category;
+            currentPage = 1;
+            loadPredictions();
+        });
+    });
+    
+    // Load more
+    loadMoreBtn.addEventListener('click', () => {
+        currentPage++;
+        loadPredictions(true);
+    });
+    
+    // Initial load
+    loadPredictions();
+</script>
+{% endblock %}
+

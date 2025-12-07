@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+
+{% block title %}Create Prediction - RSMarket{% endblock %}
+
+{% block content %}
+<div style="max-width: 720px; margin: 0 auto;">
+    <h1 style="margin-bottom: 8px;">Create a Prediction Market</h1>
+    <p style="color: var(--text-secondary); margin-bottom: 32px;">
+        Create a new prediction for the OSRS community to bet on.
+    </p>
+    
+    <form id="createForm" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 16px; padding: 32px;">
+        <!-- Title -->
+        <div class="form-group">
+            <label class="form-label">Prediction Title *</label>
+            <input type="text" class="form-input" id="title" 
+                   placeholder="e.g., Will Twisted Bow price be above 1B by January 2025?"
+                   required minlength="10" maxlength="200">
+            <small style="color: var(--text-muted); font-size: 0.8rem;">
+                Write a clear yes/no question
+            </small>
+        </div>
+        
+        <!-- Description -->
+        <div class="form-group">
+            <label class="form-label">Description</label>
+            <textarea class="form-input" id="description" 
+                      placeholder="Provide context and resolution criteria..."></textarea>
+        </div>
+        
+        <!-- Category -->
+        <div class="form-group">
+            <label class="form-label">Category *</label>
+            <select class="form-input form-select" id="category" required>
+                <option value="items">💰 Items - Price predictions</option>
+                <option value="updates">📢 Updates - Game update predictions</option>
+                <option value="pvp">⚔️ PvP - Player vs Player</option>
+                <option value="pvm">🐉 PvM - Boss & PvM content</option>
+                <option value="economy">📊 Economy - General economy</option>
+                <option value="community">👥 Community - Content creators, events</option>
+                <option value="other">🔮 Other</option>
+            </select>
+        </div>
+        
+        <!-- End Date -->
+        <div class="form-group">
+            <label class="form-label">End Date *</label>
+            <input type="datetime-local" class="form-input" id="endDate" required>
+            <small style="color: var(--text-muted); font-size: 0.8rem;">
+                When should this prediction resolve?
+            </small>
+        </div>
+        
+        <!-- Item Selection (for item predictions) -->
+        <div class="form-group" id="itemSection" style="display: none;">
+            <label class="form-label">Item (for price predictions)</label>
+            <input type="text" class="form-input" id="itemSearch" 
+                   placeholder="Search for an OSRS item...">
+            <div id="itemResults" style="margin-top: 8px;"></div>
+            <input type="hidden" id="itemId">
+            <input type="hidden" id="itemName">
+        </div>
+        
+        <!-- Target Price (for item predictions) -->
+        <div class="form-group" id="targetPriceSection" style="display: none;">
+            <label class="form-label">Target Price (GP)</label>
+            <div style="display: flex; gap: 12px;">
+                <select class="form-input form-select" id="priceDirection" style="width: 120px;">
+                    <option value="above">Above</option>
+                    <option value="below">Below</option>
+                </select>
+                <input type="number" class="form-input" id="targetPrice" 
+                       placeholder="e.g., 1000000000">
+            </div>
+        </div>
+        
+        <!-- Image URL -->
+        <div class="form-group">
+            <label class="form-label">Image URL (optional)</label>
+            <input type="url" class="form-input" id="imageUrl" 
+                   placeholder="https://...">
+        </div>
+        
+        <div style="padding-top: 16px; border-top: 1px solid var(--border-color);">
+            <button type="submit" class="btn btn-primary" style="width: 100%;">
+                Create Prediction Market
+            </button>
+        </div>
+    </form>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const form = document.getElementById('createForm');
+    const categorySelect = document.getElementById('category');
+    const itemSection = document.getElementById('itemSection');
+    const targetPriceSection = document.getElementById('targetPriceSection');
+    const itemSearch = document.getElementById('itemSearch');
+    const itemResults = document.getElementById('itemResults');
+    
+    // Set minimum end date to tomorrow
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    document.getElementById('endDate').min = tomorrow.toISOString().slice(0, 16);
+    
+    // Show/hide item section based on category
+    categorySelect.addEventListener('change', () => {
+        const showItems = categorySelect.value === 'items';
+        itemSection.style.display = showItems ? 'block' : 'none';
+        targetPriceSection.style.display = showItems ? 'block' : 'none';
+    });
+    
+    // Item search
+    let searchTimeout;
+    itemSearch.addEventListener('input', () => {
+        clearTimeout(searchTimeout);
+        const query = itemSearch.value.trim();
+        
+        if (query.length < 2) {
+            itemResults.innerHTML = '';
+            return;
+        }
+        
+        searchTimeout = setTimeout(async () => {
+            try {
+                const response = await fetch(`/api/osrs/items/search?q=${encodeURIComponent(query)}`);
+                const items = await response.json();
+                
+                if (items.length === 0) {
+                    itemResults.innerHTML = '<p style="color: var(--text-muted); font-size: 0.85rem;">No items found</p>';
+                    return;
+                }
+                
+                itemResults.innerHTML = items.map(item => `
+                    <div class="item-result" onclick="selectItem(${item.id}, '${escapeHtml(item.name)}')" 
+                         style="padding: 10px; background: var(--bg-secondary); margin-bottom: 4px; border-radius: 8px; cursor: pointer; transition: background 0.15s;">
+                        <strong>${escapeHtml(item.name)}</strong>
+                        <span style="color: var(--text-muted); font-size: 0.85rem;">ID: ${item.id}</span>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error searching items:', error);
+            }
+        }, 300);
+    });
+    
+    // Select item
+    window.selectItem = function(id, name) {
+        document.getElementById('itemId').value = id;
+        document.getElementById('itemName').value = name;
+        itemSearch.value = name;
+        itemResults.innerHTML = `<p style="color: var(--yes-green); font-size: 0.85rem;">✓ Selected: ${name}</p>`;
+    };
+    
+    // Form submission
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const user = getUser();
+        if (!user) {
+            showToast('Please log in to create a prediction', 'error');
+            window.location.href = '/login';
+            return;
+        }
+        
+        const data = {
+            title: document.getElementById('title').value,
+            description: document.getElementById('description').value,
+            category: document.getElementById('category').value,
+            end_date: new Date(document.getElementById('endDate').value).toISOString(),
+            image_url: document.getElementById('imageUrl').value || null
+        };
+        
+        // Add item data if applicable
+        if (data.category === 'items') {
+            const itemId = document.getElementById('itemId').value;
+            if (itemId) {
+                data.item_id = parseInt(itemId);
+                data.item_name = document.getElementById('itemName').value;
+                data.target_price = parseInt(document.getElementById('targetPrice').value) || null;
+                data.price_direction = document.getElementById('priceDirection').value;
+            }
+        }
+        
+        try {
+            const submitBtn = form.querySelector('button[type="submit"]');
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Creating...';
+            
+            const response = await fetch('/api/predictions', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${getToken()}`
+                },
+                body: JSON.stringify(data)
+            });
+            
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.detail || 'Failed to create prediction');
+            }
+            
+            const prediction = await response.json();
+            showToast('Prediction created successfully!', 'success');
+            
+            // Redirect to the new market
+            window.location.href = `/market/${prediction.slug}`;
+            
+        } catch (error) {
+            console.error('Error creating prediction:', error);
+            showToast(error.message, 'error');
+            
+            const submitBtn = form.querySelector('button[type="submit"]');
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Create Prediction Market';
+        }
+    });
+</script>
+{% endblock %}
+

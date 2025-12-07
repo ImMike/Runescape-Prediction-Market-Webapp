@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% block title %}Sign Up - RSMarket{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+    <div class="auth-card">
+        <div class="auth-header">
+            <div class="auth-logo">⚔️ RSMarket</div>
+            <div class="auth-subtitle">Join the prediction market</div>
+        </div>
+        
+        <form id="registerForm">
+            <div class="form-group">
+                <label class="form-label">Username</label>
+                <input type="text" class="form-input" id="username" 
+                       placeholder="Choose a username" required minlength="3" maxlength="50">
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label">Email</label>
+                <input type="email" class="form-input" id="email" 
+                       placeholder="your@email.com" required>
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label">Password</label>
+                <input type="password" class="form-input" id="password" 
+                       placeholder="Create a password" required minlength="6">
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label">RuneScape Name (optional)</label>
+                <input type="text" class="form-input" id="rsn" 
+                       placeholder="Your OSRS username" maxlength="12">
+                <small style="color: var(--text-muted); font-size: 0.8rem;">
+                    Used for GP deposits/withdrawals
+                </small>
+            </div>
+            
+            <button type="submit" class="btn btn-primary" style="width: 100%;">
+                Create Account
+            </button>
+        </form>
+        
+        <div class="auth-footer">
+            Already have an account? <a href="/login">Log in</a>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Redirect if already logged in
+    if (getUser()) {
+        window.location.href = '/';
+    }
+    
+    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const username = document.getElementById('username').value;
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+        const rsn = document.getElementById('rsn').value || null;
+        
+        const submitBtn = e.target.querySelector('button[type="submit"]');
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Creating account...';
+        
+        try {
+            const response = await fetch('/api/auth/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, email, password, rsn })
+            });
+            
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.detail || 'Registration failed');
+            }
+            
+            const data = await response.json();
+            
+            // Save auth data
+            localStorage.setItem('token', data.access_token);
+            localStorage.setItem('user', JSON.stringify(data.user));
+            
+            showToast('Account created! Welcome to RSMarket', 'success');
+            
+            // Redirect to home
+            window.location.href = '/';
+            
+        } catch (error) {
+            console.error('Registration error:', error);
+            showToast(error.message, 'error');
+            
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Create Account';
+        }
+    });
+</script>
+{% endblock %}
+

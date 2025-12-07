@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}RSMarket - RuneScape Prediction Market{% endblock %}</title>
+    
+    <!-- Meta tags for social sharing -->
+    <meta name="description" content="{% block description %}Bet on OSRS outcomes with GP. The world's first RuneScape prediction market.{% endblock %}">
+    <meta property="og:title" content="{% block og_title %}RSMarket{% endblock %}">
+    <meta property="og:description" content="{% block og_description %}Bet on OSRS outcomes with GP{% endblock %}">
+    <meta property="og:image" content="{% block og_image %}/static/images/og-default.png{% endblock %}">
+    <meta property="og:type" content="website">
+    <meta name="twitter:card" content="summary_large_image">
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=JetBrains+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Styles -->
+    <link rel="stylesheet" href="/static/css/style.css">
+    
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <a href="/" class="nav-brand">
+            <span class="nav-brand-icon">⚔️</span>
+            RSMarket
+        </a>
+        
+        <div class="nav-search">
+            <input type="text" placeholder="Search markets..." id="searchInput">
+        </div>
+        
+        <div class="nav-links">
+            <a href="/" class="nav-link active">Markets</a>
+            <a href="/create" class="nav-link">Create</a>
+        </div>
+        
+        <div class="nav-actions" id="navActions">
+            <!-- Will be populated by JS based on auth state -->
+            <a href="/login" class="btn btn-secondary" id="loginBtn">Log In</a>
+            <a href="/register" class="btn btn-primary" id="registerBtn">Sign Up</a>
+        </div>
+    </nav>
+    
+    <!-- Main Content -->
+    <main class="main-container">
+        {% block content %}{% endblock %}
+    </main>
+    
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+    
+    <!-- Scripts -->
+    <script src="/static/js/app.js"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>
+

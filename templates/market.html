@@ -1,0 +1,550 @@
+{% extends "base.html" %}
+
+{% block title %}Market - RSMarket{% endblock %}
+
+{% block content %}
+<div class="market-page">
+    <!-- Main Content -->
+    <div class="market-main">
+        <!-- Header -->
+        <div class="market-header" id="marketHeader">
+            <div class="market-icon">🔮</div>
+            <div class="market-title-section">
+                <h1 class="market-title skeleton" style="width: 60%; height: 32px;"></h1>
+                <div class="market-meta">
+                    <span class="market-stat skeleton" style="width: 100px; height: 20px;"></span>
+                </div>
+            </div>
+            <div class="market-actions">
+                <div class="share-buttons">
+                    <button class="share-btn" onclick="shareTwitter()" title="Share on Twitter">🐦</button>
+                    <button class="share-btn" onclick="shareDiscord()" title="Share on Discord">💬</button>
+                    <button class="share-btn" onclick="copyLink()" title="Copy Link">🔗</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Chart -->
+        <div class="chart-container">
+            <div class="chart-header">
+                <div class="chart-legend">
+                    <div class="legend-item">
+                        <span class="legend-dot yes"></span>
+                        <span>Yes</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-dot no"></span>
+                        <span>No</span>
+                    </div>
+                </div>
+                <div class="chart-timeframes">
+                    <button class="timeframe-btn" data-hours="1">1H</button>
+                    <button class="timeframe-btn" data-hours="6">6H</button>
+                    <button class="timeframe-btn" data-hours="24">1D</button>
+                    <button class="timeframe-btn active" data-hours="168">1W</button>
+                    <button class="timeframe-btn" data-hours="720">1M</button>
+                    <button class="timeframe-btn" data-hours="8760">ALL</button>
+                </div>
+            </div>
+            <div class="chart-wrapper">
+                <canvas id="priceChart"></canvas>
+            </div>
+        </div>
+        
+        <!-- Outcomes Table -->
+        <div class="outcomes-table" id="outcomesTable">
+            <div class="outcomes-header">
+                <span>OUTCOME</span>
+                <span>% CHANCE</span>
+                <span>CHANGE</span>
+                <span></span>
+            </div>
+            <!-- Will be populated by JS -->
+        </div>
+        
+        <!-- Description -->
+        <div style="margin-top: 24px; padding: 20px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 16px;">
+            <h3 style="margin-bottom: 12px;">About this market</h3>
+            <p id="marketDescription" style="color: var(--text-secondary); line-height: 1.8;">Loading...</p>
+        </div>
+    </div>
+    
+    <!-- Trading Sidebar -->
+    <div class="trading-panel">
+        <!-- GP Balance Card -->
+        <div class="gp-balance-card" id="gpBalanceCard" style="display: none;">
+            <div class="gp-balance-header">
+                <span class="gp-icon">💰</span>
+                <div>
+                    <div class="gp-balance-label">Your GP Balance</div>
+                    <div class="gp-balance-amount" id="gpBalance">0M</div>
+                </div>
+            </div>
+            <div class="gp-balance-actions">
+                <button class="btn btn-secondary" style="flex: 1;" onclick="window.location.href='/profile'">Deposit</button>
+                <button class="btn btn-secondary" style="flex: 1;" onclick="window.location.href='/profile'">Withdraw</button>
+            </div>
+        </div>
+        
+        <!-- Trade Card -->
+        <div class="trade-card">
+            <div class="trade-header">
+                <div class="trade-outcome-icon" id="tradeIcon">🔮</div>
+                <div>
+                    <div class="trade-outcome-name" id="tradeOutcomeName">Select Outcome</div>
+                </div>
+            </div>
+            
+            <div class="trade-tabs">
+                <div class="trade-tab active buy" data-action="buy">Buy</div>
+                <div class="trade-tab" data-action="sell">Sell</div>
+            </div>
+            
+            <div class="trade-options">
+                <div class="trade-option yes" data-side="yes">
+                    <div class="trade-option-label">Yes</div>
+                    <div class="trade-option-price" id="yesPriceBtn">500K GP</div>
+                </div>
+                <div class="trade-option no" data-side="no">
+                    <div class="trade-option-label">No</div>
+                    <div class="trade-option-price" id="noPriceBtn">500K GP</div>
+                </div>
+            </div>
+            
+            <div class="trade-input-group">
+                <div class="trade-input-label">
+                    <span>Amount</span>
+                    <span id="maxAmount">Max: 0M GP</span>
+                </div>
+                <div style="position: relative;">
+                    <input type="number" class="trade-input" id="tradeAmount" placeholder="0" min="1" style="padding-right: 70px;">
+                    <span style="position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--gold-primary); font-weight: 600;">M GP</span>
+                </div>
+                <div class="trade-presets">
+                    <button class="trade-preset" data-amount="1">+1M</button>
+                    <button class="trade-preset" data-amount="10">+10M</button>
+                    <button class="trade-preset" data-amount="100">+100M</button>
+                    <button class="trade-preset" data-amount="max">Max</button>
+                </div>
+            </div>
+            
+            <div class="trade-summary">
+                <div class="trade-summary-row">
+                    <span>Price per Share</span>
+                    <span id="avgPrice">0 GP</span>
+                </div>
+                <div class="trade-summary-row">
+                    <span>Shares</span>
+                    <span id="shareCount">0</span>
+                </div>
+                <div class="trade-summary-row">
+                    <span>Potential Payout</span>
+                    <span id="potentialReturn" style="color: var(--yes-green);">0M GP</span>
+                </div>
+            </div>
+            
+            <button class="btn btn-yes trade-submit" id="tradeSubmit" disabled>
+                Select an outcome
+            </button>
+        </div>
+        
+        <!-- Related Markets -->
+        <div class="news-sidebar" style="margin-top: 16px;">
+            <div class="news-header">
+                <span class="news-title">Related Markets</span>
+            </div>
+            <div id="relatedMarkets">
+                <p style="color: var(--text-muted); font-size: 0.85rem;">Loading...</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const slug = '{{ slug }}';
+    let market = null;
+    let selectedSide = null;
+    let priceChart = null;
+    
+    // Elements
+    const tradeAmount = document.getElementById('tradeAmount');
+    const tradeSubmit = document.getElementById('tradeSubmit');
+    const tradeOptions = document.querySelectorAll('.trade-option');
+    const tradeTabs = document.querySelectorAll('.trade-tab');
+    const presetBtns = document.querySelectorAll('.trade-preset');
+    const timeframeBtns = document.querySelectorAll('.timeframe-btn');
+    
+    // Load market data
+    async function loadMarket() {
+        try {
+            const response = await fetch(`/api/predictions/${slug}`);
+            if (!response.ok) throw new Error('Market not found');
+            
+            market = await response.json();
+            renderMarket();
+            loadPriceHistory();
+            updateUserBalance();
+            
+        } catch (error) {
+            console.error('Error loading market:', error);
+            showToast('Market not found', 'error');
+        }
+    }
+    
+    function renderMarket() {
+        const categoryEmojis = {
+            'items': '💰', 'updates': '📢', 'pvp': '⚔️',
+            'pvm': '🐉', 'economy': '📊', 'community': '👥', 'other': '🔮'
+        };
+        const emoji = categoryEmojis[market.category] || '🔮';
+        
+        const yesPercent = Math.round(market.yes_price * 100);
+        const noPercent = 100 - yesPercent;
+        const yesGP = formatGPPrice(market.yes_price);
+        const noGP = formatGPPrice(1 - market.yes_price);
+        
+        // Update header
+        document.getElementById('marketHeader').innerHTML = `
+            <div class="market-icon">${emoji}</div>
+            <div class="market-title-section">
+                <h1 class="market-title">${escapeHtml(market.title)}</h1>
+                <div class="market-meta">
+                    <span class="market-stat">💰 ${formatGPAmount(market.total_volume)} GP Vol.</span>
+                    <span class="market-stat">📅 Ends ${formatDate(market.end_date)}</span>
+                </div>
+            </div>
+            <div class="market-actions">
+                <div class="share-buttons">
+                    <button class="share-btn" onclick="shareTwitter()" title="Share on Twitter">🐦</button>
+                    <button class="share-btn" onclick="shareDiscord()" title="Share on Discord">💬</button>
+                    <button class="share-btn" onclick="copyLink()" title="Copy Link">🔗</button>
+                </div>
+            </div>
+        `;
+        
+        // Update outcomes table
+        document.getElementById('outcomesTable').innerHTML = `
+            <div class="outcomes-header">
+                <span>OUTCOME</span>
+                <span>% CHANCE</span>
+                <span>PRICE</span>
+                <span></span>
+            </div>
+            <div class="outcome-row-detail">
+                <div class="outcome-name">
+                    <div class="outcome-avatar">✅</div>
+                    <span>Yes</span>
+                </div>
+                <div class="outcome-chance" style="color: var(--yes-green);">${yesPercent}%</div>
+                <div class="outcome-change">${yesGP}</div>
+                <div>
+                    <button class="btn btn-yes" onclick="selectOutcome('yes')">Buy Yes</button>
+                </div>
+            </div>
+            <div class="outcome-row-detail">
+                <div class="outcome-name">
+                    <div class="outcome-avatar">❌</div>
+                    <span>No</span>
+                </div>
+                <div class="outcome-chance" style="color: var(--no-red);">${noPercent}%</div>
+                <div class="outcome-change">${noGP}</div>
+                <div>
+                    <button class="btn btn-no" onclick="selectOutcome('no')">Buy No</button>
+                </div>
+            </div>
+        `;
+        
+        // Update description
+        document.getElementById('marketDescription').textContent = 
+            market.description || 'No description provided for this market.';
+        
+        // Update trade panel prices (GP per share for 1M payout)
+        document.getElementById('yesPriceBtn').textContent = yesGP;
+        document.getElementById('noPriceBtn').textContent = noGP;
+        document.getElementById('tradeIcon').textContent = emoji;
+        document.getElementById('tradeOutcomeName').textContent = market.title.substring(0, 40) + (market.title.length > 40 ? '...' : '');
+        
+        // Update page title
+        document.title = `${market.title} - RSMarket`;
+    }
+    
+    // Format GP price (for share prices)
+    function formatGPPrice(price) {
+        const gpValue = price * 1000000; // 1 share = 1M GP payout
+        if (gpValue >= 1000000) {
+            return (gpValue / 1000000).toFixed(2) + 'M GP';
+        } else if (gpValue >= 1000) {
+            return Math.round(gpValue / 1000) + 'K GP';
+        }
+        return Math.round(gpValue) + ' GP';
+    }
+    
+    // Format GP amount (for volumes)
+    function formatGPAmount(millions) {
+        if (millions >= 1000) {
+            return (millions / 1000).toFixed(1) + 'B';
+        }
+        return millions + 'M';
+    }
+    
+    // Load price history
+    async function loadPriceHistory(hours = 168) {
+        try {
+            const response = await fetch(`/api/predictions/${market.id}/history?hours=${hours}`);
+            const history = await response.json();
+            
+            renderChart(history);
+        } catch (error) {
+            console.error('Error loading history:', error);
+        }
+    }
+    
+    // Render chart
+    function renderChart(history) {
+        const ctx = document.getElementById('priceChart').getContext('2d');
+        
+        if (priceChart) {
+            priceChart.destroy();
+        }
+        
+        const labels = history.map(h => new Date(h.timestamp).toLocaleDateString());
+        const yesData = history.map(h => h.yes_price * 100);
+        const noData = history.map(h => (1 - h.yes_price) * 100);
+        
+        // If no history, show current price
+        if (history.length === 0) {
+            labels.push('Now');
+            yesData.push(market.yes_price * 100);
+            noData.push((1 - market.yes_price) * 100);
+        }
+        
+        priceChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels,
+                datasets: [
+                    {
+                        label: 'Yes',
+                        data: yesData,
+                        borderColor: '#00c853',
+                        backgroundColor: 'rgba(0, 200, 83, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 2
+                    },
+                    {
+                        label: 'No',
+                        data: noData,
+                        borderColor: '#ff5252',
+                        backgroundColor: 'rgba(255, 82, 82, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 2
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                resizeDelay: 0,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    x: {
+                        grid: { color: 'rgba(48, 54, 61, 0.5)' },
+                        ticks: { 
+                            color: '#8b949e',
+                            maxTicksLimit: 8
+                        }
+                    },
+                    y: {
+                        min: 0,
+                        max: 100,
+                        grid: { color: 'rgba(48, 54, 61, 0.5)' },
+                        ticks: { 
+                            color: '#8b949e',
+                            callback: value => value + '%'
+                        }
+                    }
+                }
+            }
+        });
+    }
+    
+    // Select outcome
+    function selectOutcome(side) {
+        selectedSide = side;
+        
+        tradeOptions.forEach(opt => {
+            opt.classList.remove('selected');
+            if (opt.dataset.side === side) {
+                opt.classList.add('selected');
+            }
+        });
+        
+        updateTradeSummary();
+    }
+    
+    // Update trade summary
+    function updateTradeSummary() {
+        const amount = parseInt(tradeAmount.value) || 0;
+        
+        if (!selectedSide || amount <= 0) {
+            document.getElementById('avgPrice').textContent = '0 GP';
+            document.getElementById('shareCount').textContent = '0';
+            document.getElementById('potentialReturn').textContent = '0M GP';
+            tradeSubmit.disabled = true;
+            tradeSubmit.textContent = selectedSide ? 'Enter amount' : 'Select an outcome';
+            return;
+        }
+        
+        const price = selectedSide === 'yes' ? market.yes_price : (1 - market.yes_price);
+        const priceInGP = (price * 1000000).toLocaleString(); // Price in GP per share (1 share = 1M GP payout)
+        const shares = amount / price;
+        const potentialReturn = shares; // Each share worth 1M GP if correct
+        const profit = potentialReturn - amount;
+        
+        document.getElementById('avgPrice').textContent = `${priceInGP} GP`;
+        document.getElementById('shareCount').textContent = shares.toFixed(2);
+        document.getElementById('potentialReturn').textContent = `${potentialReturn.toFixed(1)}M GP (+${profit.toFixed(1)}M)`;
+        
+        const user = getUser();
+        if (!user) {
+            tradeSubmit.disabled = false;
+            tradeSubmit.textContent = 'Log in to trade';
+            tradeSubmit.className = 'btn btn-secondary trade-submit';
+        } else if (amount > user.gp_balance) {
+            tradeSubmit.disabled = true;
+            tradeSubmit.textContent = 'Insufficient GP';
+        } else {
+            tradeSubmit.disabled = false;
+            tradeSubmit.textContent = `Buy ${selectedSide.toUpperCase()} for ${amount}M GP`;
+            tradeSubmit.className = `btn btn-${selectedSide} trade-submit`;
+        }
+    }
+    
+    // Update user balance display
+    function updateUserBalance() {
+        const user = getUser();
+        if (user) {
+            document.getElementById('gpBalanceCard').style.display = 'block';
+            document.getElementById('gpBalance').textContent = `${user.gp_balance}M GP`;
+            document.getElementById('maxAmount').textContent = `Max: ${user.gp_balance}M GP`;
+        }
+    }
+    
+    // Place trade
+    async function placeTrade() {
+        const user = getUser();
+        if (!user) {
+            window.location.href = '/login';
+            return;
+        }
+        
+        const amount = parseInt(tradeAmount.value);
+        if (!amount || !selectedSide) return;
+        
+        try {
+            tradeSubmit.disabled = true;
+            tradeSubmit.textContent = 'Processing...';
+            
+            const response = await fetch('/api/bet', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${getToken()}`
+                },
+                body: JSON.stringify({
+                    prediction_id: market.id,
+                    side: selectedSide,
+                    amount: amount
+                })
+            });
+            
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.detail || 'Failed to place bet');
+            }
+            
+            const position = await response.json();
+            showToast(`Successfully bought ${selectedSide.toUpperCase()} position!`, 'success');
+            
+            // Refresh user data and market
+            await refreshUser();
+            await loadMarket();
+            
+            tradeAmount.value = '';
+            updateTradeSummary();
+            
+        } catch (error) {
+            console.error('Error placing trade:', error);
+            showToast(error.message, 'error');
+        } finally {
+            updateTradeSummary();
+        }
+    }
+    
+    // Event listeners
+    tradeOptions.forEach(opt => {
+        opt.addEventListener('click', () => selectOutcome(opt.dataset.side));
+    });
+    
+    tradeAmount.addEventListener('input', updateTradeSummary);
+    tradeSubmit.addEventListener('click', placeTrade);
+    
+    presetBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            const amount = btn.dataset.amount;
+            const user = getUser();
+            if (amount === 'max' && user) {
+                tradeAmount.value = user.gp_balance;
+            } else if (amount !== 'max') {
+                const current = parseInt(tradeAmount.value) || 0;
+                tradeAmount.value = current + parseInt(amount);
+            }
+            updateTradeSummary();
+        });
+    });
+    
+    timeframeBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            timeframeBtns.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            loadPriceHistory(parseInt(btn.dataset.hours));
+        });
+    });
+    
+    // Social sharing
+    function shareTwitter() {
+        const url = encodeURIComponent(window.location.href);
+        const text = encodeURIComponent(`${market.title} - What do you think? 🎮`);
+        window.open(`https://twitter.com/intent/tweet?url=${url}&text=${text}`, '_blank');
+    }
+    
+    function shareDiscord() {
+        copyLink();
+        showToast('Link copied! Paste in Discord', 'success');
+    }
+    
+    function copyLink() {
+        navigator.clipboard.writeText(window.location.href);
+        showToast('Link copied to clipboard!', 'success');
+    }
+    
+    // Helper functions
+    function formatDate(dateStr) {
+        return new Date(dateStr).toLocaleDateString('en-US', {
+            month: 'short', day: 'numeric', year: 'numeric'
+        });
+    }
+    
+    // Initial load
+    loadMarket();
+</script>
+{% endblock %}
+

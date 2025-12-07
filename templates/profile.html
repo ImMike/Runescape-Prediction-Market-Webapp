@@ -1,0 +1,321 @@
+{% extends "base.html" %}
+
+{% block title %}Profile - RSMarket{% endblock %}
+
+{% block content %}
+<div style="max-width: 1000px; margin: 0 auto;">
+    <!-- Profile Header -->
+    <div class="profile-header" id="profileHeader">
+        <div class="profile-avatar" id="profileAvatar">?</div>
+        <div class="profile-info">
+            <h1 id="profileUsername">Loading...</h1>
+            <div class="profile-rsn" id="profileRSN"></div>
+            <div class="profile-stats">
+                <div class="profile-stat">
+                    <div class="profile-stat-value" id="statBalance">0M</div>
+                    <div class="profile-stat-label">GP Balance</div>
+                </div>
+                <div class="profile-stat">
+                    <div class="profile-stat-value" id="statPositions">0</div>
+                    <div class="profile-stat-label">Active Positions</div>
+                </div>
+                <div class="profile-stat">
+                    <div class="profile-stat-value" id="statCreated">0</div>
+                    <div class="profile-stat-label">Markets Created</div>
+                </div>
+            </div>
+        </div>
+        <button class="btn btn-secondary" onclick="logout()">Log Out</button>
+    </div>
+    
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+        <!-- GP Bank Section -->
+        <div>
+            <h2 style="margin-bottom: 16px;">💰 GP Bank</h2>
+            
+            <!-- Balance Card -->
+            <div class="gp-balance-card">
+                <div class="gp-balance-header">
+                    <span class="gp-icon">💰</span>
+                    <div>
+                        <div class="gp-balance-label">Available Balance</div>
+                        <div class="gp-balance-amount" id="gpBalanceAmount">0M GP</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Deposit Form -->
+            <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 16px; padding: 20px; margin-bottom: 16px;">
+                <h3 style="margin-bottom: 16px;">Deposit GP</h3>
+                <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 16px;">
+                    To deposit GP, trade the amount to our in-game holding account and provide the verification code.
+                </p>
+                <form id="depositForm">
+                    <div class="form-group">
+                        <label class="form-label">Amount (in millions)</label>
+                        <input type="number" class="form-input" id="depositAmount" 
+                               placeholder="e.g., 100 for 100M GP" min="1" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width: 100%;">
+                        Request Deposit
+                    </button>
+                </form>
+                
+                <div id="depositInstructions" style="display: none; margin-top: 16px; padding: 16px; background: var(--bg-secondary); border-radius: 8px;">
+                    <h4 style="color: var(--gold-primary); margin-bottom: 8px;">📋 Deposit Instructions</h4>
+                    <ol style="color: var(--text-secondary); font-size: 0.9rem; padding-left: 20px;">
+                        <li>World: <strong>420</strong> (or any F2P world)</li>
+                        <li>Location: <strong>Grand Exchange</strong></li>
+                        <li>Trade RSN: <strong>RSMarket_GP</strong></li>
+                        <li>Include code in trade message: <strong id="depositCode">-</strong></li>
+                    </ol>
+                    <p style="color: var(--text-muted); font-size: 0.8rem; margin-top: 12px;">
+                        Your balance will update once the trade is verified (usually within 5-15 minutes).
+                    </p>
+                </div>
+            </div>
+            
+            <!-- Withdraw Form -->
+            <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 16px; padding: 20px;">
+                <h3 style="margin-bottom: 16px;">Withdraw GP</h3>
+                <form id="withdrawForm">
+                    <div class="form-group">
+                        <label class="form-label">Amount (in millions)</label>
+                        <input type="number" class="form-input" id="withdrawAmount" 
+                               placeholder="e.g., 50 for 50M GP" min="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">RuneScape Name (RSN)</label>
+                        <input type="text" class="form-input" id="withdrawRSN" 
+                               placeholder="Your in-game name" maxlength="12" required>
+                    </div>
+                    <button type="submit" class="btn btn-secondary" style="width: 100%;">
+                        Request Withdrawal
+                    </button>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Positions & Transactions -->
+        <div>
+            <h2 style="margin-bottom: 16px;">📊 Your Positions</h2>
+            
+            <div id="positionsList" style="margin-bottom: 24px;">
+                <p style="color: var(--text-muted);">Loading positions...</p>
+            </div>
+            
+            <h2 style="margin-bottom: 16px;">📜 Transaction History</h2>
+            
+            <div id="transactionsList">
+                <p style="color: var(--text-muted);">Loading transactions...</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Check auth
+    const user = getUser();
+    if (!user) {
+        window.location.href = '/login?redirect=/profile';
+    }
+    
+    // Load profile data
+    async function loadProfile() {
+        // Update header
+        document.getElementById('profileAvatar').textContent = user.username.charAt(0).toUpperCase();
+        document.getElementById('profileUsername').textContent = user.username;
+        document.getElementById('profileRSN').textContent = user.rsn ? `RSN: ${user.rsn}` : '';
+        document.getElementById('statBalance').textContent = `${user.gp_balance}M`;
+        document.getElementById('gpBalanceAmount').textContent = `${user.gp_balance}M GP`;
+        
+        // Pre-fill withdraw RSN
+        if (user.rsn) {
+            document.getElementById('withdrawRSN').value = user.rsn;
+        }
+        
+        // Load positions
+        await loadPositions();
+        
+        // Load transactions
+        await loadTransactions();
+    }
+    
+    async function loadPositions() {
+        try {
+            const response = await fetch('/api/positions', {
+                headers: { 'Authorization': `Bearer ${getToken()}` }
+            });
+            
+            if (!response.ok) throw new Error('Failed to load positions');
+            
+            const positions = await response.json();
+            
+            document.getElementById('statPositions').textContent = positions.length;
+            
+            if (positions.length === 0) {
+                document.getElementById('positionsList').innerHTML = `
+                    <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 20px; text-align: center;">
+                        <p style="color: var(--text-muted);">No active positions</p>
+                        <a href="/" class="btn btn-primary" style="margin-top: 12px;">Browse Markets</a>
+                    </div>
+                `;
+                return;
+            }
+            
+            document.getElementById('positionsList').innerHTML = positions.map(pos => `
+                <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px; margin-bottom: 12px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <div style="font-weight: 600;">Market #${pos.prediction_id}</div>
+                            <div style="font-size: 0.85rem; color: var(--text-muted);">
+                                ${pos.side.toUpperCase()} · ${pos.shares.toFixed(2)} shares @ ${Math.round(pos.avg_price * 100)}¢
+                            </div>
+                        </div>
+                        <div style="text-align: right;">
+                            <div style="font-family: 'JetBrains Mono'; font-weight: 600; color: ${pos.side === 'yes' ? 'var(--yes-green)' : 'var(--no-red)'};">
+                                ${pos.total_cost}M GP
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            
+        } catch (error) {
+            console.error('Error loading positions:', error);
+        }
+    }
+    
+    async function loadTransactions() {
+        try {
+            const response = await fetch('/api/gp/transactions', {
+                headers: { 'Authorization': `Bearer ${getToken()}` }
+            });
+            
+            if (!response.ok) throw new Error('Failed to load transactions');
+            
+            const transactions = await response.json();
+            
+            if (transactions.length === 0) {
+                document.getElementById('transactionsList').innerHTML = `
+                    <p style="color: var(--text-muted); background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 20px; text-align: center;">
+                        No transactions yet
+                    </p>
+                `;
+                return;
+            }
+            
+            document.getElementById('transactionsList').innerHTML = transactions.slice(0, 10).map(tx => `
+                <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px; margin-bottom: 8px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <div style="font-weight: 500; text-transform: capitalize;">${tx.transaction_type}</div>
+                            <div style="font-size: 0.8rem; color: var(--text-muted);">${tx.description || ''}</div>
+                            ${tx.verification_code && !tx.verified ? `<div style="font-size: 0.75rem; color: var(--gold-primary);">Code: ${tx.verification_code}</div>` : ''}
+                        </div>
+                        <div style="text-align: right;">
+                            <div style="font-family: 'JetBrains Mono'; font-weight: 600; color: ${tx.amount >= 0 ? 'var(--yes-green)' : 'var(--no-red)'};">
+                                ${tx.amount >= 0 ? '+' : ''}${tx.amount}M
+                            </div>
+                            <div style="font-size: 0.75rem; color: var(--text-muted);">
+                                ${tx.verified ? '✓ Verified' : '⏳ Pending'}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            
+        } catch (error) {
+            console.error('Error loading transactions:', error);
+        }
+    }
+    
+    // Deposit form
+    document.getElementById('depositForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const amount = parseInt(document.getElementById('depositAmount').value);
+        
+        try {
+            const response = await fetch('/api/gp/deposit', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${getToken()}`
+                },
+                body: JSON.stringify({ amount })
+            });
+            
+            if (!response.ok) throw new Error('Failed to request deposit');
+            
+            const tx = await response.json();
+            
+            // Show instructions
+            document.getElementById('depositCode').textContent = tx.verification_code;
+            document.getElementById('depositInstructions').style.display = 'block';
+            
+            showToast('Deposit requested! Follow the instructions below.', 'success');
+            loadTransactions();
+            
+        } catch (error) {
+            console.error('Error requesting deposit:', error);
+            showToast(error.message, 'error');
+        }
+    });
+    
+    // Withdraw form
+    document.getElementById('withdrawForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const amount = parseInt(document.getElementById('withdrawAmount').value);
+        const rsn = document.getElementById('withdrawRSN').value;
+        
+        if (amount > user.gp_balance) {
+            showToast('Insufficient balance', 'error');
+            return;
+        }
+        
+        try {
+            const response = await fetch('/api/gp/withdraw', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${getToken()}`
+                },
+                body: JSON.stringify({ amount, rsn })
+            });
+            
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.detail || 'Failed to request withdrawal');
+            }
+            
+            const tx = await response.json();
+            
+            showToast(`Withdrawal requested! You'll receive ${amount}M GP in-game to ${rsn}.`, 'success');
+            
+            // Refresh user data
+            await refreshUser();
+            loadProfile();
+            
+        } catch (error) {
+            console.error('Error requesting withdrawal:', error);
+            showToast(error.message, 'error');
+        }
+    });
+    
+    // Logout
+    function logout() {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        window.location.href = '/';
+    }
+    
+    // Initial load
+    loadProfile();
+</script>
+{% endblock %}
+
